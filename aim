@@ -1,0 +1,350 @@
+--====================================================
+-- PETECA GROUP • FINAL UI + SLIDERS
+-- AIM + ESP + FOV + SMOOTH
+--====================================================
+
+--================ SERVICES ==========================
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local Camera = workspace.CurrentCamera
+local LocalPlayer = Players.LocalPlayer
+
+--================ CONFIG ============================
+local Config = {
+	AimShoot = true,
+	AimADS = true,
+	AimPart = "Head",
+
+	FOV = 150,
+	Smooth = 0.18,
+
+	VisibleAim = false,
+	VisibleESP = false,
+
+	ESPBox = true,
+	ESPName = true,
+	ESPDistance = true,
+	ESPHealth = true,
+
+	ColorESP = Color3.fromRGB(0,255,0),
+	ColorFOV = Color3.fromRGB(255,255,255)
+}
+
+local holdShoot, holdADS = false, false
+local UIVisible = true
+
+--================ RAYCAST ===========================
+local RayParams = RaycastParams.new()
+RayParams.FilterType = Enum.RaycastFilterType.Blacklist
+
+local function IsVisible(char, part)
+	if not char or not part then return false end
+	RayParams.FilterDescendantsInstances = {LocalPlayer.Character}
+	local origin = Camera.CFrame.Position
+	local dir = part.Position - origin
+	local result = workspace:Raycast(origin, dir, RayParams)
+	return result and result.Instance:IsDescendantOf(char)
+end
+
+--================ FOV ===============================
+local FOVCircle = Drawing.new("Circle")
+FOVCircle.NumSides = 100
+FOVCircle.Thickness = 2
+FOVCircle.Filled = false
+
+--================ UI ================================
+local Gui = Instance.new("ScreenGui", LocalPlayer.PlayerGui)
+Gui.ResetOnSpawn = false
+
+local Main = Instance.new("Frame", Gui)
+Main.Size = UDim2.fromOffset(500,380)
+Main.Position = UDim2.fromScale(0.5,0.5)-UDim2.fromOffset(250,190)
+Main.BackgroundColor3 = Color3.fromRGB(20,20,20)
+Main.Active = true
+Main.Draggable = true
+Instance.new("UICorner", Main)
+
+local Top = Instance.new("Frame", Main)
+Top.Size = UDim2.new(1,0,0,36)
+Top.BackgroundColor3 = Color3.fromRGB(30,30,30)
+Instance.new("UICorner", Top)
+
+local Title = Instance.new("TextLabel", Top)
+Title.Size = UDim2.new(1,-40,1,0)
+Title.Position = UDim2.fromOffset(10,0)
+Title.Text = "Peteca Group"
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 14
+Title.TextColor3 = Color3.new(1,1,1)
+Title.BackgroundTransparency = 1
+Title.TextXAlignment = Enum.TextXAlignment.Left
+
+local Close = Instance.new("TextButton", Top)
+Close.Size = UDim2.fromOffset(30,30)
+Close.Position = UDim2.new(1,-35,0,3)
+Close.Text = "X"
+Close.TextColor3 = Color3.fromRGB(255,80,80)
+Close.BackgroundTransparency = 1
+Close.MouseButton1Click:Connect(function()
+	Gui.Enabled = false
+end)
+
+--================ TABS ==============================
+local Tabs = Instance.new("Frame", Main)
+Tabs.Size = UDim2.new(0,120,1,-36)
+Tabs.Position = UDim2.fromOffset(0,36)
+Tabs.BackgroundColor3 = Color3.fromRGB(24,24,24)
+
+local Pages = Instance.new("Frame", Main)
+Pages.Size = UDim2.new(1,-120,1,-36)
+Pages.Position = UDim2.fromOffset(120,36)
+Pages.BackgroundTransparency = 1
+
+local function NewPage()
+	local p = Instance.new("Frame", Pages)
+	p.Size = UDim2.fromScale(1,1)
+	p.Visible = false
+	return p
+end
+
+local AimPage = NewPage()
+local ESPPage = NewPage()
+AimPage.Visible = true
+
+local function Tab(text,y,page)
+	local b = Instance.new("TextButton", Tabs)
+	b.Size = UDim2.fromOffset(100,30)
+	b.Position = UDim2.fromOffset(10,y)
+	b.Text = text
+	b.Font = Enum.Font.Gotham
+	b.TextSize = 12
+	b.TextColor3 = Color3.new(1,1,1)
+	b.BackgroundColor3 = Color3.fromRGB(45,45,45)
+	Instance.new("UICorner", b)
+	b.MouseButton1Click:Connect(function()
+		for _,v in ipairs(Pages:GetChildren()) do v.Visible=false end
+		page.Visible = true
+	end)
+end
+
+Tab("AIM",10,AimPage)
+Tab("ESP",50,ESPPage)
+
+--================ UI HELPERS ========================
+local function Toggle(parent,text,y,default,cb)
+	local state = default
+	local b = Instance.new("TextButton", parent)
+	b.Size = UDim2.fromOffset(300,28)
+	b.Position = UDim2.fromOffset(20,y)
+	b.Text = text..": "..(state and "ON" or "OFF")
+	b.Font = Enum.Font.Gotham
+	b.TextSize = 12
+	b.TextColor3 = Color3.new(1,1,1)
+	b.BackgroundColor3 = state and Color3.fromRGB(60,180,75) or Color3.fromRGB(60,60,60)
+	Instance.new("UICorner", b)
+	b.MouseButton1Click:Connect(function()
+		state = not state
+		b.Text = text..": "..(state and "ON" or "OFF")
+		b.BackgroundColor3 = state and Color3.fromRGB(60,180,75) or Color3.fromRGB(60,60,60)
+		cb(state)
+	end)
+end
+
+local function Slider(parent,text,y,min,max,value,cb)
+	local label = Instance.new("TextLabel", parent)
+	label.Position = UDim2.fromOffset(20,y)
+	label.Size = UDim2.fromOffset(300,18)
+	label.Text = text..": "..value
+	label.Font = Enum.Font.Gotham
+	label.TextSize = 12
+	label.TextColor3 = Color3.new(1,1,1)
+	label.BackgroundTransparency = 1
+	label.TextXAlignment = Enum.TextXAlignment.Left
+
+	local bar = Instance.new("Frame", parent)
+	bar.Position = UDim2.fromOffset(20,y+22)
+	bar.Size = UDim2.fromOffset(300,8)
+	bar.BackgroundColor3 = Color3.fromRGB(60,60,60)
+	Instance.new("UICorner", bar)
+
+	local fill = Instance.new("Frame", bar)
+	fill.BackgroundColor3 = Color3.fromRGB(60,180,75)
+	fill.Size = UDim2.fromScale((value-min)/(max-min),1)
+	Instance.new("UICorner", fill)
+
+	local dragging = false
+
+	bar.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 then dragging = true end
+	end)
+
+	bar.InputEnded:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+	end)
+
+	UIS.InputChanged:Connect(function(i)
+		if dragging and i.UserInputType == Enum.UserInputType.MouseMovement then
+			local pos = math.clamp((i.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+			local val = math.floor((min + (max - min) * pos) * 100) / 100
+			fill.Size = UDim2.fromScale(pos,1)
+			label.Text = text..": "..val
+			cb(val)
+		end
+	end)
+end
+
+--================ AIM UI ============================
+Toggle(AimPage,"Aim Shoot (Mouse1)",20,Config.AimShoot,function(v) Config.AimShoot=v end)
+Toggle(AimPage,"Aim ADS (Mouse2)",60,Config.AimADS,function(v) Config.AimADS=v end)
+Toggle(AimPage,"Visible Check (Aim)",100,Config.VisibleAim,function(v) Config.VisibleAim=v end)
+
+Slider(AimPage,"FOV",150,0,360,Config.FOV,function(v) Config.FOV=v end)
+Slider(AimPage,"Smooth",220,0.01,1,Config.Smooth,function(v) Config.Smooth=v end)
+
+--================ ESP UI ============================
+Toggle(ESPPage,"ESP Box",20,Config.ESPBox,function(v) Config.ESPBox=v end)
+Toggle(ESPPage,"ESP Name",60,Config.ESPName,function(v) Config.ESPName=v end)
+Toggle(ESPPage,"ESP Distance",100,Config.ESPDistance,function(v) Config.ESPDistance=v end)
+Toggle(ESPPage,"ESP Health",140,Config.ESPHealth,function(v) Config.ESPHealth=v end)
+Toggle(ESPPage,"Visible Check (ESP)",180,Config.VisibleESP,function(v) Config.VisibleESP=v end)
+
+--================ AIM LOGIC =========================
+local function GetTarget()
+	local best, bestDist
+	local center = Vector2.new(Camera.ViewportSize.X/2,Camera.ViewportSize.Y/2)
+
+	for _,plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer then
+			local char = plr.Character
+			local hum = char and char:FindFirstChild("Humanoid")
+			local part = char and char:FindFirstChild(Config.AimPart)
+
+			if hum and part and hum.Health > 0 then
+				if not Config.VisibleAim or IsVisible(char, part) then
+					local pos,on = Camera:WorldToViewportPoint(part.Position)
+					if on then
+						local d = (Vector2.new(pos.X,pos.Y)-center).Magnitude
+						if d <= Config.FOV and (not bestDist or d < bestDist) then
+							bestDist = d
+							best = part
+						end
+					end
+				end
+			end
+		end
+	end
+	return best
+end
+
+--================ ESP ===============================
+local ESP = {}
+
+local function HideESP(data)
+	for _,o in pairs(data) do o.Visible=false end
+end
+
+local function CreateESP(plr)
+	if plr == LocalPlayer then return end
+	ESP[plr] = {
+		Box = Drawing.new("Square"),
+		Name = Drawing.new("Text"),
+		Distance = Drawing.new("Text"),
+		Health = Drawing.new("Line")
+	}
+	HideESP(ESP[plr])
+end
+
+for _,p in ipairs(Players:GetPlayers()) do CreateESP(p) end
+Players.PlayerAdded:Connect(CreateESP)
+Players.PlayerRemoving:Connect(function(p)
+	if ESP[p] then
+		for _,o in pairs(ESP[p]) do o:Remove() end
+		ESP[p]=nil
+	end
+end)
+
+--================ LOOP ==============================
+RunService.RenderStepped:Connect(function()
+	FOVCircle.Visible = Config.AimShoot or Config.AimADS
+	FOVCircle.Radius = Config.FOV
+	FOVCircle.Color = Config.ColorFOV
+	FOVCircle.Position = Vector2.new(Camera.ViewportSize.X/2,Camera.ViewportSize.Y/2)
+
+	if (Config.AimShoot and holdShoot) or (Config.AimADS and holdADS) then
+		local t = GetTarget()
+		if t then
+			Camera.CFrame = Camera.CFrame:Lerp(
+				CFrame.new(Camera.CFrame.Position,t.Position),
+				Config.Smooth
+			)
+		end
+	end
+
+	for plr,data in pairs(ESP) do
+		local char = plr.Character
+		local hum = char and char:FindFirstChild("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+
+		if not char or not hum or hum.Health<=0 then
+			HideESP(data)
+			continue
+		end
+
+		if Config.VisibleESP and not IsVisible(char, root) then
+			HideESP(data)
+			continue
+		end
+
+		local pos,on = Camera:WorldToViewportPoint(root.Position)
+		if not on then
+			HideESP(data)
+			continue
+		end
+
+		local scale = 1/(pos.Z/25)
+		local size = Vector2.new(35,55)*scale
+		local top = Vector2.new(pos.X,pos.Y)-size/2
+
+		data.Box.Size = size
+		data.Box.Position = top
+		data.Box.Color = Config.ColorESP
+		data.Box.Visible = Config.ESPBox
+
+		data.Name.Text = plr.Name
+		data.Name.Center = true
+		data.Name.Size = 13
+		data.Name.Color = Config.ColorESP
+		data.Name.Position = Vector2.new(pos.X, top.Y-14)
+		data.Name.Visible = Config.ESPName
+
+		data.Distance.Text = math.floor((Camera.CFrame.Position-root.Position).Magnitude).."m"
+		data.Distance.Center = true
+		data.Distance.Size = 12
+		data.Distance.Color = Config.ColorESP
+		data.Distance.Position = Vector2.new(pos.X, top.Y+size.Y+2)
+		data.Distance.Visible = Config.ESPDistance
+
+		data.Health.From = Vector2.new(top.X-4, top.Y+size.Y)
+		data.Health.To = Vector2.new(top.X-4, top.Y+size.Y-(size.Y*(hum.Health/hum.MaxHealth)))
+		data.Health.Color = Color3.fromRGB(0,255,0)
+		data.Health.Thickness = 2
+		data.Health.Visible = Config.ESPHealth
+	end
+end)
+
+--================ INPUT =============================
+UIS.InputBegan:Connect(function(i,gp)
+	if gp then return end
+	if i.UserInputType == Enum.UserInputType.MouseButton1 then holdShoot=true end
+	if i.UserInputType == Enum.UserInputType.MouseButton2 then holdADS=true end
+	if i.KeyCode == Enum.KeyCode.Insert then
+		UIVisible = not UIVisible
+		Gui.Enabled = UIVisible
+	end
+end)
+
+UIS.InputEnded:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 then holdShoot=false end
+	if i.UserInputType == Enum.UserInputType.MouseButton2 then holdADS=false end
+end)
